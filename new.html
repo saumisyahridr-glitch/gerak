@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Widget Olahraga & Kalori</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-r from-green-100 to-blue-100 min-h-screen flex items-center justify-center p-4">
+
+  <div class="bg-white shadow-2xl rounded-2xl p-6 max-w-lg w-full text-center">
+    <h1 class="text-2xl font-bold text-green-700 mb-2">Track Olahraga & Kalori</h1>
+    <p class="text-gray-600 mb-4">Pilih olahraga, masukkan durasi & berat badan, lalu cek kalori.  
+    Video rekomendasi langsung muncul di bawah pilihan olahraga 👇</p>
+
+    <!-- Input Berat -->
+    <div class="mb-4 text-left">
+      <label for="weight" class="block text-gray-700 font-medium mb-2">Berat badan (kg)</label>
+      <input id="weight" type="number" min="20" placeholder="contoh: 65"
+             class="w-full p-3 rounded-lg border focus:ring-2 focus:ring-green-400" />
+    </div>
+
+    <!-- Pilihan Olahraga -->
+    <div class="mb-2 text-left">
+      <label for="exercise" class="block text-gray-700 font-medium mb-2">Jenis Olahraga</label>
+      <select id="exercise" onchange="showVideos()" 
+              class="w-full p-3 rounded-lg border focus:ring-2 focus:ring-green-400">
+        <option value="">-- pilih olahraga --</option>
+        <option value="yoga">🧘 Yoga</option>
+        <option value="hiit">💪 HIIT</option>
+        <option value="cardio">❤️ Cardio</option>
+        <option value="pilates">🤸 Pilates</option>
+        <option value="jogging">🏃 Jogging</option>
+        <option value="sepeda">🚴 Bersepeda</option>
+        <option value="jalan">🚶 Jalan cepat</option>
+      </select>
+    </div>
+
+    <!-- Video YouTube muncul otomatis -->
+    <div id="youtubeLinks" class="mt-3"></div>
+
+    <!-- Input durasi -->
+    <div class="mt-4 mb-4 text-left">
+      <label for="duration" class="block text-gray-700 font-medium mb-2">Durasi (menit)</label>
+      <input id="duration" type="number" min="1" placeholder="contoh: 30"
+             class="w-full p-3 rounded-lg border focus:ring-2 focus:ring-blue-400" />
+    </div>
+
+    <!-- Tombol hitung -->
+    <button onclick="logExercise()" 
+            class="w-full bg-green-500 hover:bg-green-600 text-white font-semibold py-3 rounded-xl shadow-md transition">
+      Hitung & Simpan 🔥
+    </button>
+
+    <!-- Hasil -->
+    <div id="result" class="mt-6 text-lg font-semibold text-blue-700"></div>
+
+    <hr class="my-4" />
+
+    <!-- Riwayat -->
+    <div>
+      <h2 class="text-lg font-semibold mb-2">Riwayat Latihan</h2>
+      <div id="history" class="text-left max-h-40 overflow-auto"></div>
+      <button onclick="clearHistory()" class="mt-3 text-sm underline text-gray-600">Bersihkan riwayat</button>
+    </div>
+  </div>
+
+  <script>
+    const mets = {
+      yoga: 2.5, hiit: 8.0, cardio: 7.0,
+      pilates: 3.0, jogging: 7.0, sepeda: 6.8, jalan: 3.8
+    };
+
+    const youtubeChoices = {
+      yoga: [
+        { title: "Yoga for Beginners", url: "https://www.youtube.com/watch?v=v7AYKMP6rOE" },
+        { title: "Morning Yoga Stretch", url: "https://www.youtube.com/watch?v=4pKly2JojMw" },
+      ],
+      hiit: [
+        { title: "20 min HIIT Workout", url: "https://www.youtube.com/watch?v=ml6cT4AZdqI" },
+        { title: "No Equipment HIIT", url: "https://www.youtube.com/watch?v=mlJcDnTn8go" },
+      ],
+      cardio: [
+        { title: "30 min Cardio Burn", url: "https://www.youtube.com/watch?v=ml6cT4AZdqI" },
+        { title: "Low Impact Cardio", url: "https://www.youtube.com/watch?v=Qe4ldLVxV8g" },
+      ],
+      pilates: [
+        { title: "Pilates Full Body", url: "https://www.youtube.com/watch?v=1f8yoFFdkcY" },
+        { title: "15 min Pilates Abs", url: "https://www.youtube.com/watch?v=sVxUUotm1P4" },
+      ],
+      jogging: [
+        { title: "Jogging Motivation Music", url: "https://www.youtube.com/watch?v=Qp3b-RXtz4w" },
+        { title: "Jogging in Place Workout", url: "https://www.youtube.com/watch?v=LW_Gl6PcxD4" },
+      ],
+      sepeda: [
+        { title: "Cycling Indoor 30 min", url: "https://www.youtube.com/watch?v=R9l1ax-HU1E" },
+        { title: "Spin Bike HIIT", url: "https://www.youtube.com/watch?v=8Xo8At6XEqE" },
+      ],
+      jalan: [
+        { title: "Indoor Walking 1 Mile", url: "https://www.youtube.com/watch?v=fpKge3uPzoo" },
+        { title: "Brisk Walk Workout", url: "https://www.youtube.com/watch?v=LK0aWB03kCM" },
+      ]
+    };
+
+    const STORAGE_KEY = "widget_olahraga_history_v3";
+
+    function loadHistory() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    }
+    function saveHistory(hist) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(hist));
+    }
+    function renderHistory() {
+      const hist = loadHistory();
+      const container = document.getElementById("history");
+      if (!hist.length) {
+        container.innerHTML = "<div class='text-sm text-gray-600'>Belum ada riwayat latihan.</div>";
+        return;
+      }
+      container.innerHTML = hist.slice().reverse().map(item =>
+        `<div class="mb-2 p-2 rounded-md bg-gray-50 border">
+           <div class="text-sm font-semibold">${item.exerciseLabel} • ${item.duration} menit</div>
+           <div class="text-xs text-gray-600">Tanggal: ${item.date} — Kalori: ${item.calories} kkal</div>
+         </div>`).join("");
+    }
+    function clearHistory() {
+      if (!confirm("Hapus semua riwayat latihan?")) return;
+      localStorage.removeItem(STORAGE_KEY);
+      renderHistory();
+    }
+
+    function estimateCalories(met, weightKg, durationMin) {
+      const hours = durationMin / 60;
+      return Math.round(met * weightKg * hours);
+    }
+
+    function logExercise() {
+      const exercise = document.getElementById("exercise").value;
+      const duration = parseFloat(document.getElementById("duration").value);
+      const weight = parseFloat(document.getElementById("weight").value);
+
+      if (!exercise) {
+        document.getElementById("result").innerText = "⚠️ Pilih olahraga dulu!";
+        return;
+      }
+      if (!weight || weight <= 0) {
+        document.getElementById("result").innerText = "⚠️ Masukkan berat badan!";
+        return;
+      }
+      if (!duration || duration <= 0) {
+        document.getElementById("result").innerText = "⚠️ Masukkan durasi!";
+        return;
+      }
+
+      const met = mets[exercise];
+      const calories = estimateCalories(met, weight, duration);
+
+      const labelMap = {
+        yoga:"Yoga", hiit:"HIIT", cardio:"Cardio", pilates:"Pilates",
+        jogging:"Jogging", sepeda:"Bersepeda", jalan:"Jalan cepat"
+      };
+
+      const record = {
+        date: new Date().toLocaleString(),
+        exerciseLabel: labelMap[exercise],
+        duration, calories
+      };
+
+      const hist = loadHistory();
+      hist.push(record);
+      saveHistory(hist);
+      renderHistory();
+
+      document.getElementById("result").innerText =
+        `Kalori terbakar: ${calories} kkal (${labelMap[exercise]}, ${duration} menit).`;
+    }
+
+    // fungsi baru: tampilkan video otomatis saat ganti dropdown
+    function showVideos() {
+      const exercise = document.getElementById("exercise").value;
+      const vids = youtubeChoices[exercise] || [];
+      if (!exercise) {
+        document.getElementById("youtubeLinks").innerHTML = "";
+        return;
+      }
+      document.getElementById("youtubeLinks").innerHTML =
+        `<div class="mt-2">
+          <h3 class="font-semibold text-gray-700 mb-2">Rekomendasi Video:</h3>
+          ${vids.map(v =>
+            `<a href="${v.url}" target="_blank" class="block mb-2 text-blue-600 underline">${v.title}</a>`
+          ).join("")}
+        </div>`;
+    }
+
+    renderHistory();
+  </script>
+</body>
+</html>
